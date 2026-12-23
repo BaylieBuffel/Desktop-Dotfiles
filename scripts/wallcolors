@@ -148,14 +148,16 @@ def dimmed(color, percent):
     return hexc(*(v * percent / 100 for v in rgb(color))).lstrip("#")
 
 
+# openrgb goes through the OpenRGB server Hyprland starts (autostart.lua), which has already found
+# the devices: ~25 ms a call instead of ~1.5 s of detection. Without a server it detects itself.
 def apply_fans(color):
     if FANS and shutil.which("openrgb"):
-        run(["openrgb", "--noautoconnect", "-d", FANS, "-m", "Static", "-c", dimmed(color, fan_level())])
+        run(["openrgb", "-d", FANS, "-m", "Static", "-c", dimmed(color, fan_level())])
 
 
 def apply_rgb(color):
     if shutil.which("openrgb") and MOUSE:
-        run(["openrgb", "--noautoconnect", "-d", MOUSE, "-m", "Custom", "-c", color])
+        run(["openrgb", "-d", MOUSE, "-m", "Custom", "-c", color])
     apply_fans(color)
     if Path(SK80CTL).exists():
         run([SK80CTL, "lighting", "--mode", "static", "--color", color])

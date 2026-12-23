@@ -4,38 +4,44 @@
 #   monbright get        print the first monitor's brightness in percent (nothing without DDC)
 #   monbright set N      set every DDC monitor to N percent (of each monitor's own maximum)
 #
-# The I2C buses are found once per login and cached in $XDG_RUNTIME_DIR/monbright-buses
-# (`ddcutil detect` is slow); delete that file after plugging in another monitor.
+# The I2C buses and each monitor's maximum are found once per login and cached in
+# $XDG_RUNTIME_DIR/monbright-buses ("bus max" lines; `ddcutil detect` is slow), so a change
+# is a single setvcp per monitor. Delete that file after plugging in another monitor.
 set -uo pipefail
 
 CACHE="${XDG_RUNTIME_DIR:-/tmp}/monbright-buses"
 
-buses() {
-    if [[ ! -s "$CACHE" ]]; then
-        ddcutil detect --brief 2>/dev/null | sed -n 's|.*I2C bus: */dev/i2c-\([0-9]*\).*|\1|p' > "$CACHE.tmp"
+# "VCP 10 C <current> <max>"
+read_vcp() { ddcutil --bus "$1" ${SKIP:-} getvcp 10 --brief 2>/dev/null | awk '$1 == "VCP" { print $4, $5 }'; }
+
+# "bus max" for every monitor that answers DDC/CI
+monitors() {
+    if [[ ! -s "$CACHE" ]] || [[ "$(awk '{print NF}' "$CACHE" | sort -u)" != 2 ]]; then
+        : > "$CACHE.tmp"
+        for b in $(ddcutil detect --brief 2>/dev/null | sed -n 's|.*I2C bus: */dev/i2c-\([0-9]*\).*|\1|p'); do
+            read -r _ max < <(read_vcp "$b") || continue
+            [[ -n "${max:-}" && "$max" -gt 0 ]] && echo "$b $max" >> "$CACHE.tmp"
+        done
         mv "$CACHE.tmp" "$CACHE"
     fi
     cat "$CACHE"
 }
 
-# "VCP 10 C <current> <max>"
-read_vcp() { ddcutil --bus "$1" getvcp 10 --brief 2>/dev/null | awk '$1 == "VCP" { print $4, $5 }'; }
-
 case "${1:-}" in
     get)
-        for b in $(buses); do
-            read -r cur max < <(read_vcp "$b") || continue
-            [[ -n "${max:-}" && "$max" -gt 0 ]] && { echo $(( (cur * 100 + max / 2) / max )); exit 0; }
-        done
+        monitors > /dev/null          # build the cache with full DDC checks first
+        SKIP=--skip-ddc-checks        # then the known-good monitors skip them (~3x faster)
+        while read -r b max; do
+            read -r cur _ < <(read_vcp "$b") || continue
+            [[ -n "${cur:-}" ]] && { echo $(( (cur * 100 + max / 2) / max )); exit 0; }
+        done < <(monitors)
         ;;
     set)
         p="${2:?percent}"
         (( p < 0 )) && p=0; (( p > 100 )) && p=100
-        for b in $(buses); do
-            read -r _ max < <(read_vcp "$b") || continue
-            [[ -n "${max:-}" && "$max" -gt 0 ]] || continue
-            ddcutil --bus "$b" --noverify setvcp 10 $(( (p * max + 50) / 100 )) &
-        done
+        while read -r b max; do
+            ddcutil --bus "$b" --noverify --skip-ddc-checks --sleep-multiplier 0.5 setvcp 10 $(( (p * max + 50) / 100 )) &
+        done < <(monitors)
         wait
         ;;
     *)
