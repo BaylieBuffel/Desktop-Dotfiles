@@ -7,11 +7,12 @@ matugen picks a Material You palette from the image, then this writes:
   ~/.local/state/wallcolors/colors.json   Quickshell bar/menus (watched live)
   ~/.local/state/wallcolors/kitty.conf    terminal colours (kitty reloaded via SIGUSR1)
   ~/.local/state/wallcolors/hypr.lua      window borders (read by hypr/looks.lua)
-and sets the mouse (OpenRGB) and the Womier SK80 keyboard (sk80ctl) to the
-wallpaper's accent colour.  Called by Quickshell whenever the wallpaper changes.
+and sets the mouse and the case fans (OpenRGB) and the Womier SK80 keyboard
+(sk80ctl) to the wallpaper's accent colour.  Called by Quickshell whenever the wallpaper changes.
 
 Env overrides: WALLCOLORS_SCHEME (matugen scheme type, default scheme-tonal-spot),
-WALLCOLORS_MOUSE (OpenRGB device name), SK80CTL (path to sk80ctl).
+WALLCOLORS_MOUSE / WALLCOLORS_FANS (OpenRGB device names; empty = skip),
+SK80CTL (path to sk80ctl).
 """
 import colorsys
 import fcntl
@@ -28,6 +29,8 @@ OUT = STATE / "wallcolors"
 WALL_STATE = STATE / "quickshell-minimal/wallpaper"
 SCHEME = os.environ.get("WALLCOLORS_SCHEME", "scheme-tonal-spot")
 MOUSE = os.environ.get("WALLCOLORS_MOUSE", "Glorious Model I")
+# The fans are on the motherboard's ARGB headers (Mystic Light); Static colours every header
+FANS = os.environ.get("WALLCOLORS_FANS", "MSI MAG B650 TOMAHAWK WIFI (MS-7D75)")
 SK80CTL = os.environ.get("SK80CTL") or shutil.which("sk80ctl") or str(HOME / ".local/src/womier-sk80/bin/sk80ctl")
 
 
@@ -129,7 +132,10 @@ def run(cmd, timeout=90):
 
 def apply_rgb(color):
     if shutil.which("openrgb"):
-        run(["openrgb", "--noautoconnect", "-d", MOUSE, "-m", "Custom", "-c", color])
+        if MOUSE:
+            run(["openrgb", "--noautoconnect", "-d", MOUSE, "-m", "Custom", "-c", color])
+        if FANS:
+            run(["openrgb", "--noautoconnect", "-d", FANS, "-m", "Static", "-c", color])
     if Path(SK80CTL).exists():
         run([SK80CTL, "lighting", "--mode", "static", "--color", color])
 

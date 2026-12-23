@@ -44,7 +44,7 @@ Monitors: `monitors.lua` puts every output at its preferred mode with automatic 
    - `colors.json` is watched live by `shell.qml` (`FileView`) and becomes the shell theme;
    - `kitty.conf` is included from the user's kitty.conf, and kitty is reloaded with SIGUSR1;
    - `hypr.lua` is `dofile`d by `hypr/looks.lua` for border colours, then `hyprctl reload`;
-   - the accent is also sent to the mouse via OpenRGB and the SK80 keyboard via `sk80ctl`.
+   - the accent is also sent via OpenRGB to the mouse and to the case fans (all on the MSI board's Mystic Light ARGB headers, set to Static; device names in `WALLCOLORS_MOUSE` / `WALLCOLORS_FANS`), and to the SK80 keyboard via `sk80ctl`. The ASUS TUF LC III cooler isn't supported by OpenRGB.
    It holds a file lock so rapid wallpaper changes queue up, and only rewrites files whose content changed.
 4. Every consumer has a Catppuccin Mocha fallback for when the generated files don't exist yet; keep those fallbacks when changing colour handling.
 
