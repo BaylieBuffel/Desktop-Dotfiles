@@ -13,7 +13,7 @@ say() { printf '\e[1;34m::\e[0m %s\n' "$*"; }
 # 1. Packages (only the missing ones get installed)
 PKGS=(kitty brightnessctl playerctl wireplumber upower
       grim slurp wl-clipboard cliphist ttf-jetbrains-mono-nerd hyprpolkitagent
-      matugen openrgb python-pyusb cava
+      matugen openrgb python-pyusb cava fastfetch
       bluez bluez-utils python-gobject
       neovim
       # screenshots (scripts/screenshot)
@@ -63,6 +63,7 @@ for f in "$DOTS"/hypr/*.lua; do
     link "$f" "$CFG/hypr/$(basename "$f")"
 done
 link "$DOTS/quickshell/minimal"    "$CFG/quickshell/minimal"
+link "$DOTS/fastfetch"             "$CFG/fastfetch"
 # A shell.qml directly in ~/.config/quickshell makes Quickshell ignore every named config
 # (so `qs -c minimal` can't be found): back it up.
 if [[ -e "$CFG/quickshell/shell.qml" ]]; then

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  // ANSI colour names only, so everything follows the wallpaper colours (wallcolors -> kitty)
+  "logo": {
+    "type": "small",
+    "color": { "1": "blue", "2": "blue" },
+    "padding": { "top": 1, "left": 2, "right": 4 }
+  },
+  "display": {
+    "separator": "",
+    "color": { "keys": "blue" },
+    "key": { "width": 9 }
+  },
+  "modules": [
+    "break",
+    { "type": "os", "key": "os", "format": "{name}" },
+    { "type": "kernel", "key": "kernel", "format": "{release}" },
+    { "type": "wm", "key": "wm", "format": "{pretty-name}" },
+    { "type": "packages", "key": "pkgs", "format": "{all}" },
+    { "type": "cpu", "key": "cpu", "format": "{name}" },
+    { "type": "gpu", "key": "gpu", "format": "{name}", "hideType": "integrated" },
+    { "type": "memory", "key": "memory", "format": "{used} / {total}" },
+    { "type": "uptime", "key": "uptime" },
+    "break",
+    { "type": "colors", "symbol": "circle" }
+  ]
+}

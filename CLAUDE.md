@@ -12,6 +12,7 @@ Edit config files in this repo directly, since they are symlinked into the live 
 |---|---|
 | `hypr/*.lua` (each file separately) | `~/.config/hypr/` |
 | `quickshell/minimal/` (whole dir) | `~/.config/quickshell/minimal` |
+| `fastfetch/` (whole dir) | `~/.config/fastfetch` |
 | `scripts/wallcolors`, `scripts/btagent`, `scripts/screenshot`, `scripts/monbright` | `~/.local/bin/` |
 
 Consequences: a new QML file in `quickshell/minimal/` is live immediately, but a new `hypr/*.lua` file needs `./install.sh` re-run, and a new script needs its own `link` line added to `install.sh`. A new runtime dependency belongs in the `PKGS` array in `install.sh` (pacman packages).
