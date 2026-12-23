@@ -64,6 +64,7 @@ for f in "$DOTS"/hypr/*.lua; do
 done
 link "$DOTS/quickshell/minimal"    "$CFG/quickshell/minimal"
 link "$DOTS/fastfetch"             "$CFG/fastfetch"
+link "$DOTS/fetch"                 "$CFG/fetch"   # config for fetch-git (AUR, not installed here)
 # A shell.qml directly in ~/.config/quickshell makes Quickshell ignore every named config
 # (so `qs -c minimal` can't be found): back it up.
 if [[ -e "$CFG/quickshell/shell.qml" ]]; then
