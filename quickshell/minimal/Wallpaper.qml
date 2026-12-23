@@ -65,7 +65,7 @@ PanelWindow {
 
     BackgroundVisualizer {
         z: 2
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 24 }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }   // flush with the screen edges
         height: parent.height * 0.3
         theme: win.theme
         values: win.vizValues

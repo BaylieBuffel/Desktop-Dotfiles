@@ -1,7 +1,8 @@
-// Large audio visualizer drawn on the desktop background (inside Wallpaper.qml, so it is
-// behind every window). Bars rise from the bottom edge in the wallpaper's accent colour and
-// fade towards the top. `values` (0-100 each) come from cava (cava-bg.conf) via shell.qml,
-// only while music plays; `active` fades the whole thing in and out.
+// Large stereo audio visualizer drawn on the desktop background (inside Wallpaper.qml, so it
+// is behind every window). Left half = left channel, right half = right channel, each going
+// from bass at the screen edge to highs in the middle. Bars rise from the bottom edge in the
+// wallpaper's accent colour and fade towards the top. `values` (0-100 each) come from cava
+// (cava-bg.conf, stereo) via shell.qml, only while music plays; `active` fades it in and out.
 import QtQuick
 
 Item {
@@ -12,7 +13,15 @@ Item {
     property bool active: false
     property int count: 64
     property real maxHeight: height          // a value of 100 fills the item
-    property real gap: 6
+    property real gap: 4
+
+    // cava's stereo order has the bass in the centre: [left highs..left bass | right bass..right highs].
+    // Reversing each half puts the bass at the outer edges and the highs in the middle.
+    function level(i) {
+        const half = count / 2
+        const j = i < half ? half - 1 - i : count - 1 - (i - half)
+        return Math.min(100, values[j] ?? 0)
+    }
 
     opacity: active ? 0.55 : 0
     visible: opacity > 0
@@ -34,7 +43,7 @@ Item {
                 anchors.bottom: parent.bottom
                 width: row.barWidth
                 radius: Math.min(width / 2, 6)
-                height: Math.max(4, viz.maxHeight * Math.min(100, viz.values[index] ?? 0) / 100)
+                height: Math.max(4, viz.maxHeight * viz.level(index) / 100)
                 Behavior on height { NumberAnimation { duration: 50 } }
                 gradient: Gradient {
                     GradientStop { position: 0; color: Qt.rgba(viz.theme.accent.r, viz.theme.accent.g, viz.theme.accent.b, 0.15) }
