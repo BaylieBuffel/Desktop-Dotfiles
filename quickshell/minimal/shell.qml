@@ -380,6 +380,64 @@ ShellRoot {
         function get(): int { return root.brightness }
     }
 
+    // ---- Monitor brightness (DDC/CI) ----
+    // scripts/monbright runs ddcutil on every external monitor. -1 = no DDC monitor (slider hidden).
+    // ddcutil takes a moment per call, so while one runs only the latest value waits.
+    property int monitorBrightness: -1
+    property int monitorWanted: -1
+    Process {
+        running: true
+        command: [root.home + "/.local/bin/monbright", "get"]
+        stdout: StdioCollector { onStreamFinished: { const v = parseInt(text); if (!isNaN(v)) root.monitorBrightness = v } }
+    }
+    Process {
+        id: monitorSetter
+        onExited: if (root.monitorWanted >= 0) { const p = root.monitorWanted; root.monitorWanted = -1; root.setMonitorBrightness(p) }
+    }
+    function setMonitorBrightness(percent) {
+        if (monitorBrightness < 0) return
+        const p = Math.max(0, Math.min(100, Math.round(percent)))
+        monitorBrightness = p
+        if (monitorSetter.running) { monitorWanted = p; return }
+        monitorSetter.command = [home + "/.local/bin/monbright", "set", String(p)]
+        monitorSetter.running = true
+    }
+
+    // ---- Case fan brightness (OpenRGB) ----
+    // `wallcolors --fan-brightness N` saves it and recolours the fans with the wallpaper colour
+    // scaled to N%; new wallpapers keep it. -1 = unknown yet (slider hidden).
+    property int fanBrightness: -1
+    property int fanWanted: -1
+    Process {
+        running: true
+        command: [root.home + "/.local/bin/wallcolors", "--fan-brightness"]
+        stdout: StdioCollector { onStreamFinished: { const v = parseInt(text); if (!isNaN(v)) root.fanBrightness = v } }
+    }
+    Process {
+        id: fanSetter
+        onExited: if (root.fanWanted >= 0) { const p = root.fanWanted; root.fanWanted = -1; root.setFanBrightness(p) }
+    }
+    function setFanBrightness(percent) {
+        if (fanBrightness < 0) return
+        const p = Math.max(0, Math.min(100, Math.round(percent)))
+        fanBrightness = p
+        if (fanSetter.running) { fanWanted = p; return }
+        fanSetter.command = [home + "/.local/bin/wallcolors", "--fan-brightness", String(p)]
+        fanSetter.running = true
+    }
+
+    // `qs -c minimal ipc call monitors set 60`, `... get`; `... fans set 40`, `... get`
+    IpcHandler {
+        target: "monitors"
+        function set(percent: int): void { root.setMonitorBrightness(percent) }
+        function get(): int { return root.monitorBrightness }
+    }
+    IpcHandler {
+        target: "fans"
+        function set(percent: int): void { root.setFanBrightness(percent) }
+        function get(): int { return root.fanBrightness }
+    }
+
     // ---- Night light ----
     // On while hyprsunset runs; it dies with the shell. The tile is hidden if it isn't installed.
     property bool nightLightAvailable: false

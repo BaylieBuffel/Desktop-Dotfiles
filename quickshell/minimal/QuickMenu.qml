@@ -255,6 +255,20 @@ PanelWindow {
                 value: popup.theme.brightness / 100
                 onMoved: v => popup.theme.setBrightness(v * 100)
             }
+            SliderRow {     // external monitors over DDC/CI
+                visible: popup.theme.monitorBrightness >= 0
+                icon: popup.theme.monitorBrightness > 66 ? "󰃠" : popup.theme.monitorBrightness > 33 ? "󰃟" : "󰃞"
+                value: popup.theme.monitorBrightness / 100
+                onMoved: v => popup.theme.setMonitorBrightness(v * 100)
+            }
+            SliderRow {     // case fan lighting; tap the icon to turn it off/on
+                visible: popup.theme.fanBrightness >= 0
+                icon: "󰈐"
+                value: popup.theme.fanBrightness / 100
+                muted: popup.theme.fanBrightness === 0
+                onMoved: v => popup.theme.setFanBrightness(v * 100)
+                onIconClicked: popup.theme.setFanBrightness(popup.theme.fanBrightness > 0 ? 0 : 100)
+            }
             SliderRow {
                 visible: !!popup.audio
                 icon: popup.audio?.muted ? "󰝟" : "󰕾"

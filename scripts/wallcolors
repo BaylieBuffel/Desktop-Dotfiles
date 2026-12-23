@@ -2,6 +2,9 @@
 """Theme everything from a wallpaper.
 
     wallcolors [IMAGE]        (default: the wallpaper Quickshell remembers)
+    wallcolors --fan-brightness [PERCENT]
+                              print the case fans' brightness, or set it and recolour only the
+                              fans (saved in ~/.local/state/wallcolors/fan-brightness)
 
 matugen picks a Material You palette from the image, then this writes:
   ~/.local/state/wallcolors/colors.json   Quickshell bar/menus (watched live)
@@ -130,17 +133,51 @@ def run(cmd, timeout=90):
         return False
 
 
+FAN_LEVEL = OUT / "fan-brightness"
+
+
+def fan_level():
+    try:
+        return max(0, min(100, int(FAN_LEVEL.read_text().strip())))
+    except (OSError, ValueError):
+        return 100
+
+
+def dimmed(color, percent):
+    # The fans' brightness is the colour itself, scaled: works in any mode the board offers
+    return hexc(*(v * percent / 100 for v in rgb(color))).lstrip("#")
+
+
+def apply_fans(color):
+    if FANS and shutil.which("openrgb"):
+        run(["openrgb", "--noautoconnect", "-d", FANS, "-m", "Static", "-c", dimmed(color, fan_level())])
+
+
 def apply_rgb(color):
-    if shutil.which("openrgb"):
-        if MOUSE:
-            run(["openrgb", "--noautoconnect", "-d", MOUSE, "-m", "Custom", "-c", color])
-        if FANS:
-            run(["openrgb", "--noautoconnect", "-d", FANS, "-m", "Static", "-c", color])
+    if shutil.which("openrgb") and MOUSE:
+        run(["openrgb", "--noautoconnect", "-d", MOUSE, "-m", "Custom", "-c", color])
+    apply_fans(color)
     if Path(SK80CTL).exists():
         run([SK80CTL, "lighting", "--mode", "static", "--color", color])
 
 
+def fan_brightness(args):
+    if args:
+        OUT.mkdir(parents=True, exist_ok=True)
+        lock = open(OUT / ".lock", "w")
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        write(FAN_LEVEL, "%d\n" % max(0, min(100, int(args[0]))))
+        try:
+            color = json.loads((OUT / "colors.json").read_text())["led"]
+        except (OSError, ValueError, KeyError):
+            color = "89b4fa"   # Catppuccin blue, like the other fallbacks
+        apply_fans(color)
+    print(fan_level())
+
+
 def main():
+    if sys.argv[1:2] == ["--fan-brightness"]:
+        return fan_brightness(sys.argv[2:])
     image = sys.argv[1] if len(sys.argv) > 1 else (WALL_STATE.read_text().strip() if WALL_STATE.exists() else "")
     if not image or not Path(image).is_file():
         sys.exit(f"wallcolors: no such image: {image!r}")

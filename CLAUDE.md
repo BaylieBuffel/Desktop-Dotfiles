@@ -12,7 +12,7 @@ Edit config files in this repo directly, since they are symlinked into the live 
 |---|---|
 | `hypr/*.lua` (each file separately) | `~/.config/hypr/` |
 | `quickshell/minimal/` (whole dir) | `~/.config/quickshell/minimal` |
-| `scripts/wallcolors`, `scripts/btagent`, `scripts/screenshot` | `~/.local/bin/` |
+| `scripts/wallcolors`, `scripts/btagent`, `scripts/screenshot`, `scripts/monbright` | `~/.local/bin/` |
 
 Consequences: a new QML file in `quickshell/minimal/` is live immediately, but a new `hypr/*.lua` file needs `./install.sh` re-run, and a new script needs its own `link` line added to `install.sh`. A new runtime dependency belongs in the `PKGS` array in `install.sh` (pacman packages).
 
@@ -24,7 +24,7 @@ Exception (only with the repo `quickshell` package; with the AUR `quickshell-git
 
 - Hyprland: `hyprctl reload` (Lua errors show up in `hyprctl` / Hyprland's notification).
 - Quickshell: `pkill -x qs; qs -c minimal` (bound to SUPER+SHIFT+R). Run `qs -c minimal` in a terminal to see QML errors and `console.log` output.
-- Quickshell IPC, handy for testing popups without keybinds: `qs -c minimal ipc call <target> <fn>`. Targets: `menu`, `keybinds`, `clipboard`, `wallpaper` (also `set <path>`, `random`, `get`), `bluetooth` (also `power`, `connect <name>`), `media` (`playPause`, `nextTrack`, `previousTrack`), `audio`, `notifications` (also `dnd`, `clearAll`), `brightness` (only `set <percent>`, `get`), `screenshot`, `quick`, `wifi`. Don't name an IPC function `next` or `previous`: that breaks Quickshell's IPC entirely.
+- Quickshell IPC, handy for testing popups without keybinds: `qs -c minimal ipc call <target> <fn>`. Targets: `menu`, `keybinds`, `clipboard`, `wallpaper` (also `set <path>`, `random`, `get`), `bluetooth` (also `power`, `connect <name>`), `media` (`playPause`, `nextTrack`, `previousTrack`), `audio`, `notifications` (also `dnd`, `clearAll`), `brightness` (only `set <percent>`, `get`), `monitors` and `fans` (both `set <percent>`, `get`), `screenshot`, `quick`, `wifi`. Don't name an IPC function `next` or `previous`: that breaks Quickshell's IPC entirely.
 - Theme from a wallpaper by hand: `wallcolors [IMAGE]`.
 - Stuck in the `keyrecord` submap (keybinds menu crashed mid-recording): SUPER+SHIFT+Escape.
 
@@ -67,9 +67,11 @@ Helper processes started by `shell.qml`:
 
 Notifications: `shell.qml` holds the `NotificationServer`, so Quickshell is the desktop's notification daemon (don't install mako/dunst). Every notification stays in `trackedNotifications` as the history until dismissed or closed by its app (max 100, lost when Quickshell restarts); `toastIds` are the ones also shown as popups by `NotificationPopups`. Both views draw `NotificationCard`. Do not disturb only lets urgent ones pop up and is saved in `~/.local/state/quickshell-minimal/dnd`. `expireTimeout` is in milliseconds, although Quickshell's docs say seconds.
 
-Brightness: percentages use brightnessctl's `-e4` curve in both `shell.qml` and `keys.lua`; keep them the same. The slider in `QuickMenu` follows the sysfs file, so key presses show up too.
+Monitor brightness: `scripts/monbright get|set N` runs ddcutil (DDC/CI, VCP 0x10) on every external monitor; the I2C buses are cached in `$XDG_RUNTIME_DIR/monbright-buses` (delete it after plugging in a monitor). Its slider is hidden when no monitor answers. Fan brightness: `wallcolors --fan-brightness [N]` saves N in `~/.local/state/wallcolors/fan-brightness` and recolours only the fans with the LED colour scaled to N% (works in any board mode; full wallpaper runs keep it); tapping the fan icon toggles 0/100. Both setters in `shell.qml` queue only the latest value while a call is running.
 
-Quick access menu (`QuickMenu`, SUPER+A): tiles for Wi-Fi, Bluetooth, power profile, do not disturb, night light and screenshots, wallpapers, brightness and volume sliders (the volume arrow opens `AudioMenu`), and power buttons (all but Sleep ask for a second tap). Night light is `hyprsunset`, run by `shell.qml`; its tile only shows when that is installed. Sliders use `LevelSlider`. The Wi-Fi tile opens `WifiMenu` (Quickshell.Networking on NetworkManager), which scans only while open; a new network that fails to connect is forgotten again, because NetworkManager saves it before trying. WPA/WPA2/WPA3 passwords and open networks only, no enterprise or hidden ones.
+Backlight brightness: percentages use brightnessctl's `-e4` curve in both `shell.qml` and `keys.lua`; keep them the same. The slider in `QuickMenu` follows the sysfs file, so key presses show up too.
+
+Quick access menu (`QuickMenu`, SUPER+A): tiles for Wi-Fi, Bluetooth, power profile, do not disturb, night light and screenshots, wallpapers, sliders for brightness (laptop backlight), monitor brightness, case fan brightness and volume (the volume arrow opens `AudioMenu`), and power buttons (all but Sleep ask for a second tap). Night light is `hyprsunset`, run by `shell.qml`; its tile only shows when that is installed. Sliders use `LevelSlider`. The Wi-Fi tile opens `WifiMenu` (Quickshell.Networking on NetworkManager), which scans only while open; a new network that fails to connect is forgotten again, because NetworkManager saves it before trying. WPA/WPA2/WPA3 passwords and open networks only, no enterprise or hidden ones.
 
 Screenshots: `scripts/screenshot region|window|screen [DELAY]` (grim, slurp) saves to `~/Pictures/Screenshots`, copies, and sends a notification whose buttons it waits for (Edit opens satty). `ScreenshotMenu` just runs it. The layer rule in `hypr/rules.lua` turns off fade-outs that would otherwise end up in the picture.
 

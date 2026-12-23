@@ -18,8 +18,8 @@ PKGS=(kitty brightnessctl playerctl wireplumber upower
       neovim
       # screenshots (scripts/screenshot)
       libnotify satty jq xdg-user-dirs
-      # quick access menu: Wi-Fi, power mode, night light
-      networkmanager power-profiles-daemon hyprsunset
+      # quick access menu: Wi-Fi, power mode, night light, monitor brightness (DDC/CI)
+      networkmanager power-profiles-daemon hyprsunset ddcutil
       # dark theme for apps (section "Dark theme" below)
       xdg-desktop-portal-gtk adw-gtk-theme qt6ct
       # to rebuild Quickshell after Qt upgrades (scripts/qs-rebuild)
@@ -72,6 +72,7 @@ fi
 link "$DOTS/scripts/wallcolors"     "$HOME/.local/bin/wallcolors"
 link "$DOTS/scripts/btagent"        "$HOME/.local/bin/btagent"
 link "$DOTS/scripts/screenshot"     "$HOME/.local/bin/screenshot"
+link "$DOTS/scripts/monbright"      "$HOME/.local/bin/monbright"
 
 # Terminal colours from the wallpaper (written by wallcolors)
 KITTY_INC='include ~/.local/state/wallcolors/kitty.conf'
