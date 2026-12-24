@@ -1,0 +1,3 @@
+/* GTK 4 / libadwaita: wallpaper colours from scripts/wallcolors. Without them libadwaita's
+   own dark colours are used. Apps read this when they start. */
+@import url("wallcolors.css");

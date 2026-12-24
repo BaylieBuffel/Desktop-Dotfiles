@@ -14,13 +14,17 @@ Edit config files in this repo directly, since they are symlinked into the live 
 | `quickshell/minimal/` (whole dir) | `~/.config/quickshell/minimal` |
 | `fastfetch/` (whole dir) | `~/.config/fastfetch` |
 | `fetch/` (whole dir; for the AUR `fetch-git`, which `install.sh` doesn't install) | `~/.config/fetch` |
+| `luciole/config.toml` | `~/.config/luciole/config.toml` |
+| `gtk/gtk3.css`, `gtk/gtk4.css` | `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-4.0/gtk.css` |
+| `browser/user.js`, `browser/userChrome.css` | the default Firefox/LibreWolf profile (by `browser/setup.sh`) |
+| `browser/sidebery.json` | `/usr/lib/mozilla/managed-storage/{3c078156-979c-498b-8990-85f7987dd929}.json` |
 | `scripts/wallcolors`, `scripts/btagent`, `scripts/screenshot`, `scripts/monbright` | `~/.local/bin/` |
 
 Consequences: a new QML file in `quickshell/minimal/` is live immediately, but a new `hypr/*.lua` file needs `./install.sh` re-run, and a new script needs its own `link` line added to `install.sh`. A new runtime dependency belongs in the `PKGS` array in `install.sh` (pacman packages).
 
 Exception (only with the repo `quickshell` package; with the AUR `quickshell-git` install.sh skips this and keeps it): `scripts/qs-rebuild` is copied (root-owned) to `/usr/local/bin/qs-rebuild`, because the pacman hook `/etc/pacman.d/hooks/quickshell-rebuild.hook` runs it as root after any `qt6-base` or `quickshell` upgrade. Rerun `./install.sh` after editing it. When the Qt version Quickshell was built against differs from the installed `qt6-base`, it builds Arch's quickshell PKGBUILD (in `~/.local/src/quickshell-pkg`, pkgrel `N.99`) as the user in a background `qs-rebuild` systemd unit, installs it and sends a notification. Logs: `journalctl -u qs-rebuild`; by hand: `qs-rebuild` / `qs-rebuild --check`.
 
-`install.sh` is idempotent and is the full setup: installs missing packages (Quickshell from the repo unless `quickshell-git` is installed), enables the `bluetooth` and `power-profiles-daemon` services, links files (and backs up a top-level `~/.config/quickshell/shell.qml`, which would hide every named config), clones the Womier SK80 keyboard driver to `~/.local/src/womier-sk80` and installs its udev rule, runs `remove-caelestia.sh` if Caelestia is still present, then reloads Hyprland and restarts Quickshell.
+`install.sh` is idempotent and is the full setup: installs missing packages (Quickshell from the repo unless `quickshell-git` is installed), enables the `bluetooth` and `power-profiles-daemon` services, links files (and backs up a top-level `~/.config/quickshell/shell.qml`, which would hide every named config), uses the Womier SK80 keyboard driver from `~/Projects/womier-sk80` (or clones it to `~/.local/src/womier-sk80` if that is missing) and installs its udev rule, runs `remove-caelestia.sh` if Caelestia is still present, then reloads Hyprland and restarts Quickshell.
 
 ## Applying and checking changes
 
@@ -47,12 +51,25 @@ Monitors: `monitors.lua` puts every output at its preferred mode with automatic 
    - `kitty.conf` is included from the user's kitty.conf, and kitty is reloaded with SIGUSR1;
    - `hypr.lua` is `dofile`d by `hypr/looks.lua` for border colours, then `hyprctl reload`;
    - the accent is also sent via OpenRGB to the mouse and to the case fans (all on the MSI board's Mystic Light ARGB headers, set to Static; device names in `WALLCOLORS_MOUSE` / `WALLCOLORS_FANS`), and to the SK80 keyboard via `sk80ctl`. The ASUS TUF LC III cooler isn't supported by OpenRGB.
+   - app themes: `gtk3.css`/`gtk4.css` (imported by `gtk/*.css`, read when an app starts), `firefox.css` and `userContent.css` (read when the browser starts), and outside that folder `~/.config/qt6ct/wallcolors.conf` and `~/.config/luciole/colors.toml` (both picked up live).
    It holds a file lock so rapid wallpaper changes queue up, and only rewrites files whose content changed.
 4. Every consumer has a Catppuccin Mocha fallback for when the generated files don't exist yet; keep those fallbacks when changing colour handling.
 
 ## Dark theme for apps
 
-No KDE/Plasma packages. `install.sh` sets the freedesktop colour-scheme to `prefer-dark` (gsettings, served to apps by `xdg-desktop-portal-gtk`), GTK 3 to `adw-gtk3-dark`, and Qt to qt6ct (`QT_QPA_PLATFORMTHEME=qt6ct` in `env.lua`) with its `darker` palette and Fusion, written to `~/.config/qt6ct/qt6ct.conf` only if that doesn't exist. `autostart.lua` imports the Qt theme into the systemd user env and restarts the portal. Check with `gdbus call --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop -m org.freedesktop.portal.Settings.ReadOne org.freedesktop.appearance color-scheme` (1 = dark). The polkit agent is `hyprpolkitagent` (a systemd user unit started by `autostart.lua`).
+No KDE/Plasma packages. `install.sh` sets the freedesktop colour-scheme to `prefer-dark` (gsettings, served to apps by `xdg-desktop-portal-gtk`), GTK 3 to `adw-gtk3-dark`, icons to Papirus-Dark, the cursor to Bibata-Modern-Ice, and Qt to qt6ct (`QT_QPA_PLATFORMTHEME=qt6ct` in `env.lua`) with Fusion and the wallpaper palette `~/.config/qt6ct/wallcolors.conf`. That palette lists one colour per `QPalette` role in Qt's order (22). An existing `qt6ct.conf` only has its stock `darker` palette and unset icon theme replaced. `autostart.lua` imports the Qt theme into the systemd user env and restarts the portal. Check with `gdbus call --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop -m org.freedesktop.portal.Settings.ReadOne org.freedesktop.appearance color-scheme` (1 = dark). The polkit agent is `hyprpolkitagent` (a systemd user unit started by `autostart.lua`).
+
+## File manager
+
+Luciole (`programs.lua`, SUPER+E's `files`; from noctalia-dev, not the font of that name). `luciole/config.toml` is the base; its Settings window saves to `~/.config/luciole/settings.toml`, which wins and isn't in the repo. Check edits with `luciole config validate luciole/config.toml`.
+
+## Browser (Firefox / LibreWolf)
+
+Tabs are in the Sidebery extension's sidebar and the top tab strip is hidden. `browser/setup.sh` (run by `install.sh`; rerun it after creating a profile) links the files into each browser's default profile. All changes need a browser restart.
+- `userChrome.css`: the browser window. It `@import`s `wallcolors.css` (the generated `firefox.css`).
+- `userContent.css`: Sidebery's look (its `--s-*` and `--tabs-*` variables) and the new tab page. `@import` doesn't work in this file, so the profile links to the copy `wallcolors` writes with the colours on top: run `wallcolors` after editing it.
+- `sidebery.json`: Sidebery's settings, read through `storage.managed`. They win over its own settings page, so change them here; settings not listed stay editable there. Don't put it in `~/.librewolf` or `~/.mozilla`: creating those can make the browser look for its profiles there.
+- `user.js` reopens Sidebery at each start through `sidebar.backupState`. If the sidebar is closed there are no tabs in sight: Ctrl+E (Sidebery's default) toggles it.
 
 ## Default editor
 
