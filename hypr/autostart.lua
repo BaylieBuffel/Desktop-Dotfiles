@@ -9,6 +9,8 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("openrgb --server >/dev/null 2>&1")
 	hl.exec_cmd("qs -c minimal")
 	hl.exec_cmd("steam -silent") -- starts in the tray
+	-- Qt only checks for a tray once, at startup: wait for Quickshell's, or there is no icon
+	hl.exec_cmd("gdbus wait --session --timeout 30 org.kde.StatusNotifierWatcher; deskflow")
 	hl.exec_cmd("wl-paste --watch cliphist store")
 	hl.exec_cmd("spotifyd")
 	hl.exec_cmd("easyeffects -w")
