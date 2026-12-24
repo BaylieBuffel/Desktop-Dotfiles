@@ -15,7 +15,7 @@
     "constants": ["│\u001b[60G│\u001b[23G"]
   },
   "modules": [
-    { "type": "custom", "key": "╭──────────────────────────────────────╮", "format": "" },
+    { "type": "custom", "key": "┌──────────────────────────────────────┐", "format": "" },
     { "type": "os", "key": "{$1}os", "format": "{name}" },
     { "type": "kernel", "key": "{$1}kernel", "format": "{release}" },
     { "type": "wm", "key": "{$1}wm", "format": "{pretty-name}" },
@@ -26,6 +26,6 @@
     { "type": "uptime", "key": "{$1}uptime" },
     { "type": "custom", "key": "├──────────────────────────────────────┤", "format": "" },
     { "type": "colors", "key": "{$1}", "symbol": "circle" },
-    { "type": "custom", "key": "╰──────────────────────────────────────╯", "format": "" }
+    { "type": "custom", "key": "└──────────────────────────────────────┘", "format": "" }
   ]
 }

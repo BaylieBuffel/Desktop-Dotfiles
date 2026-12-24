@@ -9,13 +9,19 @@
   --dots-hover: var(--wc-hover, #45475a);
   --dots-fg: var(--wc-fg, #cdd6f4);
   --dots-accent: var(--wc-accent, #89b4fa);
-  --dots-radius: 8px;
 
   --toolbar-bgcolor: var(--dots-bg) !important;
   --toolbar-background-color: var(--dots-bg) !important;
   --toolbar-color: var(--dots-fg) !important;
   --toolbar-text-color: var(--dots-fg) !important;
-  --toolbarbutton-border-radius: var(--dots-radius) !important;
+  --toolbarbutton-border-radius: 0 !important;
+  --arrowpanel-border-radius: 0 !important;
+  --border-radius-xsmall: 0 !important;
+  --border-radius-small: 0 !important;
+  --border-radius-medium: 0 !important;
+  --border-radius-large: 0 !important;
+  --border-radius-xlarge: 0 !important;
+  --border-radius-circle: 0 !important;
   --toolbarbutton-icon-fill: var(--dots-fg) !important;
   --toolbarbutton-hover-background: var(--dots-raised) !important;
   --toolbarbutton-active-background: var(--dots-hover) !important;
@@ -29,6 +35,11 @@
   --sidebar-background-color: var(--dots-bg) !important;
   --sidebar-text-color: var(--dots-fg) !important;
   --tabpanel-background-color: var(--dots-bg) !important;
+}
+
+/* ---- Square corners, like the windows (hypr/looks.lua) ---- */
+* {
+  border-radius: 0 !important;
 }
 
 /* ---- No tabs on top ---- */
@@ -50,7 +61,6 @@
 .urlbar-background {
   background-color: var(--dots-raised) !important;
   border-color: transparent !important;
-  border-radius: var(--dots-radius) !important;
 }
 .urlbar[focused] > .urlbar-background {
   outline: 1px solid var(--dots-accent) !important;
@@ -74,7 +84,6 @@
 }
 #sidebar {
   border: none !important;
-  border-radius: 0 !important;
   box-shadow: none !important;
   outline: none !important;
 }

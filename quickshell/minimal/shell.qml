@@ -621,7 +621,7 @@ ShellRoot {
                 id: startButton
                 readonly property bool open: root.popup === "menu" && root.popupScreen === barWindow.modelData.name
                 anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
-                width: 26; height: 22; radius: 6
+                width: 26; height: 22; radius: 0
                 color: open ? root.accent : startArea.containsMouse ? root.surface : "transparent"
 
                 Text {
@@ -653,7 +653,7 @@ ShellRoot {
                         visible: modelData.id > 0   // hide special workspaces
                         width: modelData.focused ? 28 : 18
                         height: 18
-                        radius: 9
+                        radius: 0
                         color: modelData.focused ? root.accent : root.surface
                         Behavior on width { NumberAnimation { duration: 150 } }
 
@@ -772,7 +772,7 @@ ShellRoot {
                         Rectangle {
                             id: trayItem
                             required property SystemTrayItem modelData
-                            width: 22; height: 22; radius: 6
+                            width: 22; height: 22; radius: 0
                             color: trayArea.containsMouse ? root.surface : "transparent"
 
                             IconImage {

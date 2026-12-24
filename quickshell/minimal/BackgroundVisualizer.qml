@@ -42,7 +42,7 @@ Item {
                 required property int index
                 anchors.bottom: parent.bottom
                 width: row.barWidth
-                radius: Math.min(width / 2, 6)
+                radius: 0
                 height: Math.max(4, viz.maxHeight * viz.level(index) / 100)
                 Behavior on height { NumberAnimation { duration: 50 } }
                 gradient: Gradient {

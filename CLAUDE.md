@@ -55,6 +55,10 @@ Monitors: `monitors.lua` puts every output at its preferred mode with automatic 
    It holds a file lock so rapid wallpaper changes queue up, and only rewrites files whose content changed.
 4. Every consumer has a Catppuccin Mocha fallback for when the generated files don't exist yet; keep those fallbacks when changing colour handling.
 
+## Square corners
+
+Nothing is rounded: `rounding = 0` in `hypr/looks.lua`, `radius: 0` in the QML files, `border-radius: 0` in `gtk/*.css` and `browser/*.css`, `corner_radius_scale = 0.0` in `luciole/config.toml`. Keep new UI square. (Qt's Fusion style draws its own slight rounding, which qt6ct can't turn off.)
+
 ## Dark theme for apps
 
 No KDE/Plasma packages. `install.sh` sets the freedesktop colour-scheme to `prefer-dark` (gsettings, served to apps by `xdg-desktop-portal-gtk`), GTK 3 to `adw-gtk3-dark`, icons to Papirus-Dark, the cursor to Bibata-Modern-Ice, and Qt to qt6ct (`QT_QPA_PLATFORMTHEME=qt6ct` in `env.lua`) with Fusion and the wallpaper palette `~/.config/qt6ct/wallcolors.conf`. That palette lists one colour per `QPalette` role in Qt's order (22). An existing `qt6ct.conf` only has its stock `darker` palette and unset icon theme replaced. `autostart.lua` imports the Qt theme into the systemd user env and restarts the portal. Check with `gdbus call --session -d org.freedesktop.portal.Desktop -o /org/freedesktop/portal/desktop -m org.freedesktop.portal.Settings.ReadOne org.freedesktop.appearance color-scheme` (1 = dark). The polkit agent is `hyprpolkitagent` (a systemd user unit started by `autostart.lua`).

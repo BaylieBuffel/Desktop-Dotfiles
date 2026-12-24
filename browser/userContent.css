@@ -4,6 +4,9 @@
    that: after editing this file run `wallcolors`, then restart the browser. */
 
 @-moz-document regexp("moz-extension://[^/]+/sidebar/sidebar\\.html.*") {
+  * {
+    border-radius: 0 !important;
+  }
   #root {
     --s-frame-bg: var(--wc-bg, #1e1e2e) !important;
     --s-frame-fg: var(--wc-fg, #cdd6f4) !important;
@@ -18,7 +21,7 @@
     --s-popup-border: var(--wc-hover, #45475a) !important;
     --s-accent: var(--wc-accent, #89b4fa) !important;
 
-    --general-border-radius: 8px !important;
+    --general-border-radius: 0px !important;
     --general-margin: 4px !important;
     --tabs-height: 34px !important;
     --tabs-indent: 14px !important;
