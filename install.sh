@@ -19,6 +19,8 @@ PKGS=(kitty brightnessctl playerctl spotifyd wireplumber upower
       neovim
       # screenshots (scripts/screenshot)
       libnotify satty jq xdg-user-dirs
+      # AIO cooler LCD (TUF-LCD, section below; python-pyusb and playerctl are above)
+      python-pillow python-psutil pyside6 noto-fonts ffmpeg
       # quick access menu: Wi-Fi, power mode, night light, monitor brightness (DDC/CI)
       networkmanager power-profiles-daemon hyprsunset ddcutil
       # dark theme for apps (section "Dark theme" below)
@@ -80,6 +82,7 @@ link "$DOTS/scripts/btagent"        "$HOME/.local/bin/btagent"
 link "$DOTS/scripts/screenshot"     "$HOME/.local/bin/screenshot"
 link "$DOTS/scripts/monbright"      "$HOME/.local/bin/monbright"
 link "$DOTS/scripts/spotifyctl"     "$HOME/.local/bin/spotifyctl"
+link "$DOTS/scripts/tuflcd"         "$HOME/.local/bin/tuflcd"
 
 # Terminal colours from the wallpaper (written by wallcolors)
 KITTY_INC='include ~/.local/state/wallcolors/kitty.conf'
@@ -167,6 +170,21 @@ if ! cmp -s "$SK80/udev/99-womier-sk80.rules" /etc/udev/rules.d/99-womier-sk80.r
     sudo install -Dm644 "$SK80/udev/99-womier-sk80.rules" /etc/udev/rules.d/99-womier-sk80.rules
     sudo udevadm control --reload-rules && sudo udevadm trigger --attr-match=idVendor=05ac
     say "Installed SK80 udev rule"
+fi
+
+# ASUS TUF LC III 360 cooler LCD: github.com/BaylieBuffel/TUF-LCD (a working copy in ~/Projects
+# is used instead of cloning one). The udev rule lets the logged-in user write to it; its number
+# must be below 73, where systemd applies uaccess.
+TUF_LCD="$HOME/Projects/TUF-LCD"
+[[ -f "$TUF_LCD/tuf_lcd.py" ]] || TUF_LCD="$HOME/.local/src/TUF-LCD"
+[[ -d "$TUF_LCD" ]] || git clone --depth 1 https://github.com/BaylieBuffel/TUF-LCD "$TUF_LCD"
+link "$TUF_LCD/tuf_lcd.py" "$HOME/.local/bin/tuf_lcd"
+TUF_RULE='SUBSYSTEM=="usb", ATTR{idVendor}=="0b05", ATTR{idProduct}=="1c7b", MODE="0660", TAG+="uaccess"'
+if [[ "$(cat /etc/udev/rules.d/70-tuf-lcd.rules 2>/dev/null)" != "$TUF_RULE" ]]; then
+    printf '%s\n' "$TUF_RULE" | sudo install -Dm644 /dev/stdin /etc/udev/rules.d/70-tuf-lcd.rules
+    sudo udevadm control --reload-rules
+    sudo udevadm trigger --subsystem-match=usb --attr-match=idVendor=0b05 --attr-match=idProduct=1c7b
+    say "Installed TUF LCD udev rule"
 fi
 
 # Rebuild Quickshell automatically after Qt upgrades (a Quickshell built against an older

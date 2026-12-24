@@ -13,6 +13,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd("gdbus wait --session --timeout 30 org.kde.StatusNotifierWatcher; deskflow")
 	hl.exec_cmd("wl-paste --watch cliphist store")
 	hl.exec_cmd("spotifyd")
+	hl.exec_cmd("tuflcd login") -- cooler LCD, if "Start at login" is on in its menu
 	hl.exec_cmd("easyeffects -w")
 	hl.exec_cmd("hyprctl setcursor Bibata-Modern-Ice")
 end)

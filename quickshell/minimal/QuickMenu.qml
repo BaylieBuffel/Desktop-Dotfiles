@@ -247,6 +247,16 @@ PanelWindow {
                     title: "Wallpaper"
                     onClicked: popup.theme.openPopup("wallpaper", popup.screen.name)
                 }
+                Tile {
+                    visible: popup.theme.lcd.available ?? false
+                    icon: "󰔏"
+                    title: "Cooler LCD"
+                    detail: popup.theme.lcd.running ? "On" : "Off"
+                    on: popup.theme.lcd.running ?? false
+                    more: true
+                    onClicked: popup.theme.lcdRun([on ? "stop" : "start"])
+                    onMoreClicked: popup.theme.openPopup("lcd", popup.screen.name)
+                }
             }
 
             SliderRow {

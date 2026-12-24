@@ -120,7 +120,7 @@ ShellRoot {
     }
 
     // Which popup is open ("menu", "clipboard", "wallpaper", "tray", "bluetooth", "audio", "media", "keybinds",
-    // "notifications", "screenshot", "quick", "wifi", "spotify" or "") and on which screen.
+    // "notifications", "screenshot", "quick", "wifi", "spotify", "lcd" or "") and on which screen.
     // Only one popup is open at a time.
     property string popup: ""
     property string popupScreen: ""
@@ -467,6 +467,80 @@ ShellRoot {
         function get(): int { return root.fanBrightness }
     }
 
+    // ---- Cooler LCD (scripts/tuflcd) ----
+    // `lcd` is the last `tuflcd status`. Changes show here at once and are sent together a moment
+    // later; one tuflcd runs at a time, and its answer is ignored while newer changes wait.
+    property var lcd: ({ available: false })
+    property string lcdRaw: ""
+    property int lcdStamp: 0            // goes up after every change, for the preview
+    property var lcdPending: ({})
+    property var lcdQueue: []
+
+    function lcdRun(args) { lcdQueue.push(args); lcdNext() }
+    function lcdNext() {
+        if (lcdProcess.running || !lcdQueue.length) return
+        lcdProcess.command = [home + "/.local/bin/tuflcd"].concat(lcdQueue.shift())
+        lcdProcess.running = true
+    }
+    // lcdSet({ "design.layout": "clock", refresh: 1 })
+    function lcdSet(values) {
+        const state = JSON.parse(JSON.stringify(lcd))
+        for (const key in values) {
+            const path = key.split("."), last = path.pop()
+            let o = state.config
+            for (const p of path) o = o[p] = o[p] ?? {}
+            o[last] = values[key]
+            if (/^#/.test(values[key]) && path[0] === "design") state.follow = false
+        }
+        lcd = state
+        lcdRaw = ""
+        Object.assign(lcdPending, values)
+        lcdDebounce.restart()
+    }
+    Timer {
+        id: lcdDebounce
+        interval: 200
+        onTriggered: {
+            const args = Object.entries(root.lcdPending).map(([k, v]) => k + "=" + JSON.stringify(v))
+            root.lcdPending = {}
+            root.lcdRun(["set"].concat(args))
+        }
+    }
+    Process {
+        id: lcdProcess
+        running: true
+        command: [root.home + "/.local/bin/tuflcd", "status"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (lcdDebounce.running || root.lcdQueue.length || text === root.lcdRaw) return
+                try { root.lcd = JSON.parse(text) } catch (e) { console.warn("tuflcd:", e); return }
+                root.lcdRaw = text
+                root.lcdStamp++
+            }
+        }
+        stderr: SplitParser { onRead: line => console.warn("tuflcd:", line) }
+        onExited: root.lcdNext()
+    }
+    // it can also stop by itself, or be started elsewhere
+    Timer {
+        interval: 2000; repeat: true; triggeredOnStart: true
+        running: root.popup === "lcd" || root.popup === "quick"
+        onTriggered: if (!lcdProcess.running && !lcdDebounce.running) root.lcdRun(["status"])
+    }
+
+    // `qs -c minimal ipc call lcd toggle`, `... start`, `... stop`, `... layout dashboard|gauges|clock|music`
+    IpcHandler {
+        target: "lcd"
+        function toggle(): void { root.togglePopup("lcd", root.focusedScreen()) }
+        function close(): void { root.closePopup() }
+        function start(): void { root.lcdRun(["start"]) }
+        function stop(): void { root.lcdRun(["stop"]) }
+        function layout(name: string): void {
+            if (root.lcd.available && ["dashboard", "gauges", "clock", "music"].includes(name))
+                root.lcdSet({ mode: "monitor", "design.layout": name })
+        }
+    }
+
     // ---- Night light ----
     // On while hyprsunset runs; it dies with the shell. The tile is hidden if it isn't installed.
     property bool nightLightAvailable: false
@@ -512,6 +586,14 @@ ShellRoot {
             theme: root
             bar: barWindow
             visible: root.popup === "menu" && root.popupScreen === perScreen.modelData.name
+            onCloseRequested: root.closePopup()
+          }
+
+          LcdMenu {
+            screen: perScreen.modelData
+            theme: root
+            bar: barWindow
+            visible: root.popup === "lcd" && root.popupScreen === perScreen.modelData.name
             onCloseRequested: root.closePopup()
           }
 

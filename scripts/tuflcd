@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+# Cooler LCD control for the bar's LCD menu (quickshell/minimal/LcdMenu.qml). Uses the TUF-LCD repo
+# that ~/.local/bin/tuf_lcd links to, and the same tuf_config.json as its config_gui.py.
+#
+#   tuflcd status             JSON: config, running, device state, last error, colour presets
+#   tuflcd set KEY=JSON ...   change settings (design.title='"Hi"', refresh=1.0); a running LCD
+#                             picks them up by itself
+#   tuflcd start | stop       run tuf_lcd as the systemd user unit "tuf-lcd"
+#   tuflcd follow on|off      take the colours from the wallpaper
+#   tuflcd theme              apply the wallpaper's colours if following (run by wallcolors)
+#   tuflcd autostart on|off   start it with the desktop
+#   tuflcd login              start it if autostart is on (run by hypr/autostart.lua)
+#   tuflcd preview            draw what the LCD shows, print the PNG's path
+#   tuflcd pick               file chooser (desktop portal): prints the chosen path
+#   tuflcd gui                open config_gui.py
+#
+# Logs: journalctl --user -u tuf-lcd
+import ast, fcntl, io, json, os, re, signal, subprocess, sys
+from pathlib import Path
+
+LINK = Path.home() / ".local/bin/tuf_lcd"
+SCRIPT = LINK.resolve()
+REPO = SCRIPT.parent
+CONFIG = REPO / "tuf_config.json"
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")) / "tuflcd"
+UNIT = "tuf-lcd.service"
+STATE = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+OPTIONS = STATE / "tuflcd/options.json"     # follow, autostart
+PALETTE = STATE / "wallcolors/colors.json"
+
+
+def load():
+    return json.loads(CONFIG.read_text())
+
+
+def options():
+    try:
+        return json.loads(OPTIONS.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def set_option(name, value):
+    write(OPTIONS, {**options(), name: value == "on"})
+
+
+def theme():
+    """Wallpaper colours for the dashboard. Green/orange/red keep their meaning."""
+    if not options().get("follow") or not SCRIPT.is_file():
+        return
+    try:
+        c = json.loads(PALETTE.read_text())
+        colors = {"bg": c["bg"], "accent": c["accent"], "clock_color": c["fg"], "seconds_color": c["accent"],
+                  "date_color": c["dim"], "divider": c["surface2"], "card_bg": c["surface"],
+                  "card_label": c["dim"], "muted": c["dim"], "text": c["fg"], "bar": c["accent"],
+                  "bar_track": c["surface2"], "red_color": c["red"]}
+    except (OSError, ValueError, KeyError):
+        return
+    cfg = load()
+    if any(cfg.get("design", {}).get(k) != v for k, v in colors.items()):
+        cfg.setdefault("design", {}).update(colors)
+        write(CONFIG, cfg)
+
+
+def write(path, cfg):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2) + "\n")
+    os.replace(tmp, path)
+
+
+def systemctl(*args):
+    return subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True).stdout
+
+
+def unit_state():
+    return dict(l.split("=", 1) for l in
+                systemctl("show", UNIT, "-p", "ActiveState,SubState,MainPID,InvocationID").splitlines())
+
+
+def strays(main_pid):
+    """tuf_lcd processes started elsewhere (a terminal, config_gui.py)."""
+    found = []
+    for d in Path("/proc").glob("[0-9]*"):
+        try:
+            argv = (d / "cmdline").read_bytes().decode(errors="replace").split("\0")
+            if (d.stat().st_uid == os.getuid() and int(d.name) != main_pid and len(argv) > 1
+                    and Path(argv[0]).name.startswith("python")
+                    and Path(argv[1]).name in ("tuf_lcd", "tuf_lcd.py")):
+                found.append(int(d.name))
+        except OSError:
+            pass
+    return found
+
+
+def device(cfg):
+    """"ok", "denied" (no udev rule yet) or "missing"."""
+    dev = cfg.get("device", {})
+    vid, pid = (int(v, 0) if isinstance(v, str) else int(v)
+                for v in (dev.get("vid", 0x0B05), dev.get("pid", 0x1C7B)))
+    for d in Path("/sys/bus/usb/devices").glob("*/idVendor"):
+        d = d.parent
+        try:
+            if (int((d / "idVendor").read_text(), 16), int((d / "idProduct").read_text(), 16)) != (vid, pid):
+                continue
+            node = "/dev/bus/usb/%03d/%03d" % (int((d / "busnum").read_text()), int((d / "devnum").read_text()))
+        except (OSError, ValueError):
+            continue
+        return "ok" if os.access(node, os.W_OK) else "denied"
+    return "missing"
+
+
+def presets():
+    """config_gui.py's palettes, read without importing it (that would load Qt)."""
+    try:
+        for node in ast.parse((REPO / "config_gui.py").read_text()).body:
+            if isinstance(node, ast.Assign) and node.targets[0].id == "DESIGN_PRESETS":
+                return ast.literal_eval(node.value)
+    except (OSError, SyntaxError, ValueError, AttributeError):
+        pass
+    return {}
+
+
+def status():
+    if not SCRIPT.is_file():
+        return {"available": False}
+    cfg = load()
+    unit = unit_state()
+    crashed = unit.get("ActiveState") == "failed" or unit.get("SubState") == "auto-restart"
+    running = unit.get("ActiveState") in ("active", "activating") and not crashed
+    error = ""
+    if crashed:
+        lines = subprocess.run(["journalctl", "--user", "-q", "-o", "cat", "-n", "20",
+                                "_SYSTEMD_USER_UNIT=" + UNIT],
+                               capture_output=True, text=True).stdout.split("\n")
+        error = next((l.strip() for l in reversed(lines) if l.strip()), "tuf_lcd stopped with an error")
+    return {"available": True, "running": running or bool(strays(int(unit.get("MainPID") or 0))),
+            "follow": bool(options().get("follow")), "autostart": bool(options().get("autostart")),
+            "device": device(cfg), "error": error, "config": cfg, "presets": presets()}
+
+
+def start():
+    stop()
+    # Restarted when it fails, e.g. because the LCD was gone for a moment after a suspend
+    r = subprocess.run(["systemd-run", "--user", "-q", "--unit=" + UNIT, "--description=Cooler LCD",
+                        "-p", "Restart=on-failure", "-p", "RestartSec=3",
+                        "-p", "StartLimitIntervalSec=60", "-p", "StartLimitBurst=5",
+                        "--setenv=PYTHONUNBUFFERED=1",
+                        sys.executable, str(SCRIPT), "--config", str(CONFIG), "--no-daemon", "--no-once"],
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(r.stderr.strip() or "systemd-run failed")
+
+
+def stop():
+    main_pid = int(unit_state().get("MainPID") or 0)
+    systemctl("stop", UNIT)
+    systemctl("reset-failed", UNIT)
+    for pid in strays(main_pid):
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
+
+
+def set_values(pairs):
+    cfg = load()
+    if any(re.match(r'design\.\w+="#', p) for p in pairs):
+        set_option("follow", "off")     # own colours from now on
+    for pair in pairs:
+        key, value = pair.split("=", 1)
+        *parents, last = key.split(".")
+        d = cfg
+        for p in parents:
+            d = d.setdefault(p, {})
+        d[last] = json.loads(value)
+    write(CONFIG, cfg)
+
+
+def sensors(tuf_lcd):
+    """Live readings for the preview, as monitor_frame wants them."""
+    mem = {k: int(v.split()[0]) for k, v in
+           (l.split(":") for l in Path("/proc/meminfo").read_text().splitlines())}
+    total, used = mem["MemTotal"], mem["MemTotal"] - mem["MemAvailable"]
+    return ({"cpu": tuf_lcd._hwmon_input(tuf_lcd.CPU_TEMP_DEVICE, tuf_lcd.CPU_TEMP_LABEL),
+             "load": min(os.getloadavg()[0] / os.cpu_count() * 100, 100),
+             "ram": (used / 2**20, total / 2**20, used / total)},
+            tuf_lcd._nvidia_gpu_temp(), tuf_lcd._nvidia_vram_usage())
+
+
+def preview():
+    cfg = load()
+    out = RUNTIME / "preview.png"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sys.path.insert(0, str(REPO))
+    import tuf_lcd
+    tuf_lcd.apply_config(cfg)
+    mode, file = cfg.get("mode"), cfg.get("file", "")
+    if mode == "monitor":
+        if tuf_lcd.D_LAYOUT == "music":
+            tuf_lcd._now_playing.fetch_art()
+        img = tuf_lcd.monitor_frame(*sensors(tuf_lcd))
+    elif mode == "test":
+        img = tuf_lcd.test_frame()
+    elif not file or not Path(file).is_file():
+        img = tuf_lcd.message_frame("No file chosen")
+    elif mode == "video":
+        r = subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-i", file, "-frames:v", "1",
+                            "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True)
+        try:
+            img = tuf_lcd.fit_media(tuf_lcd.Image.open(io.BytesIO(r.stdout)))
+        except OSError:
+            img = tuf_lcd.message_frame("Can't play this file")
+    else:
+        try:
+            img = tuf_lcd.fit_media(tuf_lcd.Image.open(file))
+        except OSError:
+            img = tuf_lcd.message_frame("Can't open this file")
+    if tuf_lcd.BRIGHTNESS < 100:
+        img = tuf_lcd.ImageEnhance.Brightness(img).enhance(tuf_lcd.BRIGHTNESS / 100)
+    img.save(out)
+    print(out)
+
+
+def pick():
+    from gi.repository import Gio, GLib
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    loop = GLib.MainLoop()
+    token = f"tuflcd{os.getpid()}"
+    request = "/org/freedesktop/portal/desktop/request/%s/%s" % (
+        bus.get_unique_name()[1:].replace(".", "_"), token)
+
+    def response(_bus, _sender, _path, _iface, _signal, params):
+        code, results = params.unpack()
+        if code == 0 and results.get("uris"):
+            print(Gio.File.new_for_uri(results["uris"][0]).get_path())
+        loop.quit()
+
+    bus.signal_subscribe("org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request", "Response",
+                         request, None, Gio.DBusSignalFlags.NONE, response)
+    globs = ("png", "jpg", "jpeg", "bmp", "webp", "gif", "mp4", "mkv", "webm", "avi", "mov")
+    filters = [("Images and videos", [(0, "*." + g) for g in globs]), ("All files", [(0, "*")])]
+    bus.call_sync("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                  "org.freedesktop.portal.FileChooser", "OpenFile",
+                  GLib.Variant("(ssa{sv})", ("", "Choose a file for the cooler LCD", {
+                      "handle_token": GLib.Variant("s", token),
+                      "filters": GLib.Variant("a(sa(us))", filters)})),
+                  None, Gio.DBusCallFlags.NONE, -1, None)
+    loop.run()
+
+
+def main():
+    cmd, *args = sys.argv[1:] or ["status"]
+    if cmd == "preview":
+        return preview()
+    if cmd == "pick":
+        return pick()
+    if cmd == "gui":
+        os.execv(sys.executable, [sys.executable, str(REPO / "config_gui.py")])
+    error = ""
+    # the menu and wallcolors can both be changing the config
+    RUNTIME.mkdir(parents=True, exist_ok=True)
+    lock = open(RUNTIME / "lock", "w")
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        if cmd == "set":
+            set_values(args)
+        elif cmd in ("follow", "autostart"):
+            set_option(cmd, args[0])
+            if cmd == "follow":
+                theme()
+        elif cmd == "theme":
+            return theme()
+        elif cmd == "login":
+            if options().get("autostart") and SCRIPT.is_file():
+                start()
+        elif cmd in ("start", "stop"):
+            {"start": start, "stop": stop}[cmd]()
+        elif cmd != "status":
+            sys.exit(f"tuflcd: unknown command {cmd}")
+    except SystemExit as e:
+        error = str(e)
+    result = status()
+    result["error"] = error or result.get("error", "")
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    main()
